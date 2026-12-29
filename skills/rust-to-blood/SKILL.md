@@ -72,7 +72,7 @@ use Blood's own skill at `skills/blood/SKILL.md` in the Blood repository, or `bl
 | `#[test] fn t() { assert_eq!(a, b) }` | `test "t" { assert a == b }` |
 | `panic!`, `unwrap()` on bad input | `fail SomeError { .. }`; reserve traps for bugs |
 
-Most rows are exercised in [`examples/`](examples/), a Blood package whose 33 tests pass on 0.0.26.
+Most rows are exercised in [`examples/`](examples/), a Blood package whose 35 tests pass on 0.0.26.
 
 ## Signatures
 

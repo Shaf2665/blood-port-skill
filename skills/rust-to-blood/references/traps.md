@@ -14,6 +14,7 @@ while writing this skill's examples, unless marked "Blood docs".
 | `fn f() needs { S } -> T` | parse error (Blood docs) | return type first: `fn f() -> T needs { S }` |
 | `for n in Countdown { left: 3 } { .. }` | `syntax_error: here '{' starts the body, so a struct or variant value needs parentheses` | `for n in (Countdown { left: 3 }) { .. }` (same in `if`, `while`, `match`) |
 | `xs.iter().any(\|x\| ..)` inside an `if` header | `syntax_error` (Blood docs) | parenthesize: `if (xs.any { x => .. }) { .. }` |
+| `for n in [5, 1, 4] { .. }` | `untyped_literal: the integer literal has no type from its slot` | type the first element: `[5u64, 1, 4]`, or bind the list with a type |
 | `let pair = (3, "c")` | `type_mismatch: found '?0'; this expression's type is still open` | annotate: `let pair: (u64, str) = (3, "c")` |
 | `x as u64` | no `as` (Blood docs) | `x.to_u64()` |
 | `#[derive(Clone)]` -> `@derive(Clone)` | `derive_attr` (Blood docs) | drop it; `.clone()` is built in |
@@ -58,7 +59,8 @@ These compile and run, but do not match Rust:
 - **Overflow traps** in every build mode (`integer_overflow`). Rust release builds wrap.
   Use `wrapping_*`, `checked_*` or `@overflow(wrap)` where wrapping was intended.
 - **`to_u8()` and friends wrap** like Rust `as`. Clamp first when you want saturation.
-- **`Map` iteration order** is insertion order until a `remove`, not random like `HashMap`.
+- **`Map` iteration order** is insertion order until a `remove`, not random like `HashMap`, and
+  never key order: port `BTreeMap`/`BTreeSet` to `std.BTreeMap`/`std.BTreeSet`, not to `Map` or `std.OrderedMap`.
   Tests that sorted output to cope with random order still pass; tests that relied on a
   specific `HashMap` order were already flaky in Rust.
 - **`Vec.pop()` fails `NotFound`** on an empty `Vec` instead of returning `None`. Use `try_pop()`

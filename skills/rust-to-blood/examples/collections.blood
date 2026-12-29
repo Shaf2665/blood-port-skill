@@ -121,3 +121,31 @@ test "serde_json becomes std.json" {
     let back: Point = std.json.decode(text)?
     assert back == p
 }
+
+/// Rust `BTreeMap<K, V>` keeps keys sorted. Blood's `std.BTreeMap` does too
+/// (`Map` and `std.OrderedMap` keep insertion order instead).
+test "BTreeMap iterates in key order" {
+    let m: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    m.insert("pear", 3)
+    m.insert("apple", 1)
+    m.insert("mango", 2)
+    let keys = m.keys_cloned()
+    assert keys == ["apple", "mango", "pear"]
+    // Rust `for (k, v) in &map`
+    let seen: Vec<str> = []
+    m.for_each { k, v => seen.push("$k=$v") }
+    assert seen == ["apple=1", "mango=2", "pear=3"]
+    // Rust `map.first_key_value()` / `map.range(2..=4)`
+    assert m.first_key_value_cloned() == .Some(("apple", 1))
+    let nums: std.BTreeMap<u64, str> = std.BTreeMap.new()
+    for n in [5u64, 1, 4, 2, 3] { nums.insert(n, "n$n") }
+    let mid = nums.range_cloned(std.Bound<u64>.Included(2), std.Bound<u64>.Included(4))
+    assert mid.len() == 3 && mid[0].0 == 2 && mid[2].0 == 4
+}
+
+test "BTreeSet keeps values sorted" {
+    let s: std.BTreeSet<u64> = std.BTreeSet.new()
+    for n in [9u64, 3, 7, 3] { let _ = s.insert(n) }
+    assert s.to_vec_cloned() == [3, 7, 9]
+    assert s.first_cloned() == .Some(3) && s.last_cloned() == .Some(9)
+}

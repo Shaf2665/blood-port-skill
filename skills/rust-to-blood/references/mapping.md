@@ -39,7 +39,9 @@ Checked against Blood 0.0.26. Rows marked **(ex)** are exercised by a passing te
 | `Box<T>` | `Box<T>` **(ex ownership)** | `Box.new(x)`, `.view()`, `.into_inner()`, `.take()` |
 | `HashMap<K, V>` | `Map<K, V>` **(ex collections)** | keeps insertion order until `.remove`; unseeded |
 | `HashMap` with untrusted keys | `std.SecureMap<K, V>` | `Map` is not HashDoS-safe |
-| `BTreeMap<K, V>` | `std.OrderedMap<K, V>` or a sorted `Vec` | `OrderedMap` keeps insertion order, not key order |
+| `BTreeMap<K, V>` | `std.BTreeMap<K, V>` **(ex collections)** | sorted by key like Rust; `K: Ord`; `keys_cloned`, `for_each`, `range_cloned(std.Bound<K>.Included(a), ..)`, `first_key_value_cloned`, `pop_first` |
+| `BTreeSet<T>` | `std.BTreeSet<T>` **(ex collections)** | sorted; `to_vec_cloned`, `first_cloned`, `last_cloned`, `range_cloned` |
+| `IndexMap<K, V>` (insertion order) | `std.OrderedMap<K, V>` | keeps insertion order even after `.remove`; plain `Map` keeps it only until a `remove` |
 | `HashSet<T>` | `Set<T>` **(ex collections)** | |
 | `VecDeque<T>` | `std.VecDeque<T>` | |
 | `Arc<T>` | `std.sync.Shared<T>` | linear: must be released (`Shared.release`) |

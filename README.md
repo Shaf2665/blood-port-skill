@@ -135,7 +135,7 @@ scripts/verify.sh
 ```
 
 It runs `blood check`, `blood lint` and a fresh `blood test` over the examples, and compiles and
-tests the Rust original with `rustc` when it's installed. On Blood 0.0.26: 33 Blood tests pass,
+tests the Rust original with `rustc` when it's installed. On Blood 0.0.26: 35 Blood tests pass,
 0 lint findings, and the 3 Rust tests pass. The examples pin `toolchain: "0.0.26"`; set
 `BLOOD_TOOLCHAIN=local` to try your installed version.
 
