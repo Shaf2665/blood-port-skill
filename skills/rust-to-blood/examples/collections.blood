@@ -1,0 +1,123 @@
+/// Rust: Vec, HashMap, HashSet, iterator chains, sort_by_key, collect.
+namespace rtb.collections
+
+@derive(Eq, Show)
+pub struct Item {
+    pub name: str
+    pub price: u64
+    pub qty: u64
+}
+
+/// Rust `items.iter().map(|i| i.price * i.qty).sum::<u64>()`
+pub fn total(items: Vec<Item>) -> u64 {
+    items.fold(0) { acc, i => acc + i.price * i.qty }
+}
+
+/// Rust `items.iter().filter(|i| i.qty > 0).map(|i| i.name.clone()).collect::<Vec<_>>()`
+pub fn in_stock(items: Vec<Item>) -> Vec<str> {
+    [i.name.clone() for i in items if i.qty > 0]
+}
+
+/// Rust `items.sort_by_key(|i| std::cmp::Reverse(i.price))` (most expensive first)
+pub fn by_price_desc(mut items: Vec<Item>) {
+    items.sort_by { a, b => b.price.cmp(a.price) }
+}
+
+/// Rust `let mut m: HashMap<String, u64> = HashMap::new(); *m.entry(w).or_insert(0) += 1;`
+pub fn word_counts(text: str) -> Map<str, u64> {
+    let m: Map<str, u64> = Map.new()
+    for w in text.split(" ") {
+        if w.is_empty() { continue }
+        let n = m.lookup(w) ?? 0
+        m.insert(w.clone(), n + 1)
+    }
+    m
+}
+
+/// Rust `iter().enumerate().find(|(_, x)| pred(x)).map(|(i, _)| i)`
+pub fn first_expensive(items: Vec<Item>, limit: u64) -> Option<u64> {
+    items.find_index { i => i.price > limit }
+}
+
+/// Rust `iter().any(..)` / `iter().all(..)`: a `for` loop with an early return.
+pub fn any_free(items: Vec<Item>) -> bool {
+    for i in items {
+        if i.price == 0 { return true }
+    }
+    false
+}
+
+/// Rust `HashSet<String>` dedup
+pub fn unique_names(items: Vec<Item>) -> u64 {
+    let seen: Set<str> = Set.new()
+    for i in items { seen.insert(i.name.clone()) }
+    seen.len()
+}
+
+fn sample() -> Vec<Item> {
+    [
+        Item { name: "pen", price: 3, qty: 10 },
+        Item { name: "book", price: 20, qty: 0 },
+        Item { name: "mug", price: 8, qty: 2 },
+        Item { name: "pen", price: 3, qty: 1 },
+    ]
+}
+
+test "iterator chains port to fold, comprehensions and loops" {
+    let items = sample()
+    assert total(items) == 3 * 10 + 8 * 2 + 3
+    assert in_stock(items).len() == 3
+    assert first_expensive(items, 10) == .Some(1)
+    assert !any_free(items)
+    assert unique_names(items) == 3
+    by_price_desc(mut items)
+    assert items[0].name == "book"
+}
+
+test "hashmap entry counting" {
+    let m = word_counts("a b a c a")
+    assert m.get("a")? == 3
+    assert m.lookup("z") == .None
+    assert m.len() == 3
+}
+
+test "map, filter and retain" {
+    let xs: Vec<u64> = [1, 2, 3, 4]
+    let doubled = xs.map { x => x * 2 }
+    assert doubled == [2, 4, 6, 8]
+    let evens = xs.filter { x => x % 2 == 0 }
+    assert evens == [2, 4]
+    xs.retain { x => x > 2 }
+    assert xs == [3, 4]
+}
+
+/// Rust `impl Iterator for Countdown { type Item = u64; fn next(&mut self) -> Option<u64> }`
+/// Blood: `impl std.Iter<u64> for Countdown`; `for` walks it like a Rust iterator.
+@derive(Copy)
+pub struct Countdown { left: u64 }
+
+impl std.Iter<u64> for Countdown {
+    fn next(mut s: Self) -> Option<u64> {
+        if s.left == 0 { return .None }
+        s.left -= 1
+        .Some(s.left + 1)
+    }
+}
+
+test "a custom iterator drives a for loop" {
+    let seen: Vec<u64> = []
+    // A struct literal in a `for` or `if` header needs parentheses.
+    for n in (Countdown { left: 3 }) { seen.push(n) }
+    assert seen == [3, 2, 1]
+}
+
+/// Rust `#[derive(Serialize, Deserialize)]` + `serde_json::to_string` / `from_str`
+@derive(Copy, std.Json, Eq, Show)
+pub struct Point { x: i64, y: i64 }
+
+test "serde_json becomes std.json" {
+    let p = Point { x: 1, y: -2 }
+    let text = std.json.encode(p)
+    let back: Point = std.json.decode(text)?
+    assert back == p
+}

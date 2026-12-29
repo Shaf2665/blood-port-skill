@@ -1,0 +1,52 @@
+/// Rust: rayon par_iter, std::thread::scope, Arc<Mutex<T>>, AtomicU64, mpsc channels.
+/// Task code names `std.tasks.Tasks` in `needs`; a test or `main` provides the scheduler.
+namespace rtb.concurrency
+
+fn slow_square(x: u64) -> u64 { x * x }
+
+/// Rust `xs.par_iter().map(|x| slow_square(*x)).collect::<Vec<_>>()`
+pub fn squares(xs: Vec<u64>) -> Vec<u64> needs { std.tasks.Tasks } {
+    std.tasks.par_map(xs) { x => slow_square(x) }
+}
+
+/// Rust `thread::scope(|s| { let a = s.spawn(|| f()); let b = s.spawn(|| g()); a.join() + b.join() })`
+pub fn two_jobs(a: u64, b: u64) -> u64 needs { std.tasks.Tasks } {
+    scope {
+        let ta = fork { slow_square(a) }
+        let tb = fork { slow_square(b) }
+        std.tasks.Task.join_ok(move ta) + std.tasks.Task.join_ok(move tb)
+    }
+}
+
+/// Rust `let hits = AtomicU64::new(0); xs.par_iter().for_each(|x| if *x > 2 { hits.fetch_add(1, Relaxed); });`
+pub fn count_big(xs: Vec<u64>) -> u64 needs { std.tasks.Tasks } {
+    let hits = std.sync.Atomic.new<u64>(0)
+    std.tasks.par_for(xs) { x =>
+        if x > 2 { let _ = hits.fetch_add(1, .Relaxed) }
+    }
+    std.sync.Atomic.into_inner(move hits)
+}
+
+/// Rust `let (tx, rx) = mpsc::channel(); tx.send(..); rx.recv()`
+pub fn channel_sum(n: u64) -> u64 {
+    let ch = std.sync.Channel.new<u64>(0)
+    for i in 1..=n { ch.send(i) }
+    std.sync.Channel.close(ch)
+    let total: u64 = 0
+    while (try ch.recv()).ok() is .Some(v) { total += v }
+    std.sync.Channel.release(move ch)
+    total
+}
+
+test "parallel map keeps order" {
+    provide { std.tasks.PoolTasks } {
+        let xs: Vec<u64> = [1, 2, 3, 4]
+        assert squares(xs) == [1, 4, 9, 16]
+        assert two_jobs(2, 3) == 13
+        assert count_big(xs) == 2
+    }
+}
+
+test "channels" {
+    assert channel_sum(4) == 10
+}

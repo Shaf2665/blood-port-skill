@@ -1,0 +1,70 @@
+/// Rust: Result<T, E>, custom error enums, ?, map_err, unwrap_or, match on Err.
+namespace rtb.errors
+
+@derive(Eq, Show)
+pub enum ParseError {
+    Empty
+    BadNumber { text: str }
+    TooLarge { value: u64, max: u64 }
+}
+
+/// Rust `fn parse_port(s: &str) -> Result<u16, ParseError>`
+pub fn parse_port(s: str) -> u16 fails { ParseError } {
+    let t = s.trim()
+    if t.is_empty() { fail .Empty }
+    // Rust `s.parse::<u64>().map_err(|_| ParseError::BadNumber(..))?`
+    let n = std.num.parse_u64(t) catch {
+        std.Malformed { .. } | std.Overflow { .. } => fail .BadNumber(t.clone())
+    }
+    if n > 65535 { fail .TooLarge { value: n, max: 65535 } }
+    n.to_u16()
+}
+
+/// Rust `list.split(',').map(parse_port).collect::<Result<Vec<_>, _>>()`
+pub fn parse_ports(list: str) -> Vec<u16> fails { ParseError } {
+    let out: Vec<u16> = []
+    for part in list.split(",") {
+        out.push(parse_port(part)?)
+    }
+    out
+}
+
+/// Rust `parse_port(s).unwrap_or(8080)`
+pub fn port_or_default(s: str) -> u16 {
+    parse_port(s) ?? 8080
+}
+
+/// Rust `match parse_port(s) { Ok(p) => .., Err(ParseError::Empty) => .., Err(e) => .. }`
+pub fn describe(s: str) -> str {
+    try {
+        let p = parse_port(s)?
+        "port $p"
+    } catch {
+        ParseError.Empty => "empty"
+        e => "error: $e"
+    }
+}
+
+/// Rust code that keeps a `Result` value around: `let r: Result<u16, ParseError> = parse_port(s);`
+pub fn as_result(s: str) -> Result<u16, ParseError> {
+    try parse_port(s)
+}
+
+test "fails rows replace Result" {
+    assert parse_port(" 443 ")? == 443
+    assert port_or_default("nope") == 8080
+    assert parse_ports("80,443")?.len() == 2
+    assert describe("") == "empty"
+    assert describe("22") == "port 22"
+    assert describe("70000").starts_with("error: ")
+    assert as_result("x") == .Err(.BadNumber("x"))
+    assert as_result("8") == .Ok(8)
+}
+
+test "catch a specific variant" {
+    let r = parse_port("99999") catch {
+        ParseError.TooLarge { max, .. } => max.to_u16()
+        _ => ?
+    }
+    assert r == 65535
+}

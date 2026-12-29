@@ -1,0 +1,94 @@
+/// Ports for Rust patterns with no direct Blood equivalent (see references/gaps.md).
+namespace rtb.gaps
+
+/// Rust `struct Cursor<'a> { input: &'a str, pos: usize }` -> a `view str` field.
+@derive(Copy)
+pub struct Cursor {
+    input: view str
+    pos: u64
+}
+
+pub fn Cursor.new(input: str) -> Cursor from { input } {
+    Cursor { input, pos: 0 }
+}
+
+pub fn Cursor.next_word(mut c: Cursor) -> Option<str> {
+    while c.pos < c.input.len() && c.input.byte(c.pos) == ' ' { c.pos += 1 }
+    if c.pos >= c.input.len() { return .None }
+    let start = c.pos
+    while c.pos < c.input.len() && c.input.byte(c.pos) != ' ' { c.pos += 1 }
+    .Some(c.input[start..c.pos].clone())
+}
+
+test "struct holding a borrowed str" {
+    let text = "hi  there you"
+    let c = Cursor.new(text)
+    assert c.next_word() == .Some("hi")
+    assert c.next_word() == .Some("there")
+    assert c.next_word() == .Some("you")
+    assert c.next_word() == .None
+}
+
+/// Rust `Rc<RefCell<Node>>` graph -> an arena: nodes in a Vec, links as indices.
+pub struct Graph {
+    names: Vec<str>
+    edges: Vec<Vec<u64>>
+}
+
+pub fn Graph.new() -> Graph { Graph { names: [], edges: [] } }
+
+pub fn Graph.add(mut g: Graph, name: str) -> u64 {
+    g.names.push(name.clone())
+    g.edges.push([])
+    g.names.len() - 1
+}
+
+pub fn Graph.link(mut g: Graph, a: u64, b: u64) {
+    g.edges[a].push(b)
+}
+
+pub fn Graph.reachable(g: Graph, from: u64) -> u64 {
+    let seen: Vec<bool> = Vec.filled(g.names.len(), false)
+    let stack: Vec<u64> = [from]
+    let count: u64 = 0
+    while stack.try_pop() is .Some(n) {
+        if seen[n] { continue }
+        seen[n] = true
+        count += 1
+        for m in g.edges[n] { stack.push(m) }
+    }
+    count
+}
+
+/// Rust `struct Rule { check: fn(u64) -> bool }` (a plain fn pointer, no captures)
+pub struct Rule { name: str, check: fn(u64) -> bool }
+
+pub fn is_even(n: u64) -> bool { n % 2 == 0 }
+pub fn is_small(n: u64) -> bool { n < 10 }
+
+pub fn passing(rules: Vec<Rule>, n: u64) -> u64 {
+    let k: u64 = 0
+    for r in rules {
+        let f = r.check
+        if f(n) { k += 1 }
+    }
+    k
+}
+
+test "arena graph" {
+    let g = Graph.new()
+    let a = g.add("a")
+    let b = g.add("b")
+    let c = g.add("c")
+    let _d = g.add("d")
+    g.link(a, b)
+    g.link(b, c)
+    g.link(c, a)
+    assert g.reachable(a) == 3
+}
+
+test "fn pointers in structs" {
+    let rules: Vec<Rule> = [Rule { name: "even", check: is_even }, Rule { name: "small", check: is_small }]
+    assert passing(rules, 4) == 2
+    assert passing(rules, 13) == 0
+}

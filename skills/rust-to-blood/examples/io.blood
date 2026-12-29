@@ -1,0 +1,68 @@
+/// Rust: std::fs, std::env, println!, SystemTime, and tests that need temp files.
+/// Blood names outside services in `needs { .. }`, so tests swap in fakes with `provide`.
+namespace rtb.io
+
+@derive(Eq, Show)
+pub struct Config {
+    pub host: str
+    pub port: u64
+}
+
+/// Rust `fn load(path: &str) -> Result<Config, Box<dyn Error>>`
+/// One `fails` row lists every error type; no wrapper enum or `From` impl needed.
+pub fn load(path: str) -> Config needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let text = std.sys.Fs.read_text(path)?
+    let cfg = Config { host: "localhost", port: 80 }
+    for line in text.lines() {
+        let t = line.trim()
+        if t.starts_with("host=") { cfg.host = t[5..].clone() }
+        if t.starts_with("port=") { cfg.port = std.num.parse_u64(t[5..])? }
+    }
+    cfg
+}
+
+/// Rust `std::env::var("APP_PORT").ok().and_then(|v| v.parse().ok()).unwrap_or(8080)`
+pub fn port_from_env() -> u64 needs { std.sys.Env } {
+    let .Some(v) = std.sys.Env.var("APP_PORT") else { return 8080 }
+    std.num.parse_u64(v) ?? 8080
+}
+
+/// Rust `println!("{}", msg)` -> write to stdout through the Stdio service.
+pub fn say(msg: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("$msg\n")?
+}
+
+test "read a config from an in-memory file system" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("app.conf", "host=example.org\nport=8443\n")?
+        let cfg = load("app.conf")?
+        assert cfg == Config { host: "example.org", port: 8443 }
+    }
+}
+
+test "a missing file is an IoError" {
+    provide { std.sys.MemFs } {
+        let missing = try {
+            let _ = load("nope.conf")?
+            false
+        } catch {
+            std.sys.IoError { .. } => true
+            _ => ?
+        }
+        assert missing
+    }
+}
+
+test "stdout can be silenced in tests" {
+    provide { std.sys.Stdio.Null } {
+        say("hidden")?
+    }
+}
+
+test "environment variables come from a test layer" {
+    provide { std.sys.Env.Test } {
+        assert port_from_env() == 8080
+        std.sys.Env.TestControl.set("APP_PORT", "9000")
+        assert port_from_env() == 9000
+    }
+}

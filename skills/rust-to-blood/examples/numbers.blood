@@ -1,0 +1,62 @@
+/// Rust: integer types, `as` casts, overflow, tuples, consts, shadowing, loops.
+namespace rtb.numbers
+
+/// Rust `const LIMITS: [u64; 3] = [1, 2, 3];`
+const LIMITS: [u64; 3] = [1, 2, 3]
+
+/// Rust `fn mean(xs: &[i64]) -> i64 { xs.iter().sum::<i64>() / xs.len() as i64 }`
+pub fn mean(xs: [i64]) -> i64 {
+    let sum: i64 = 0
+    for x in xs { sum += x }
+    sum / xs.len().to_i64()
+}
+
+/// Rust `a.wrapping_add(b)`: plain `+` in Blood traps on overflow in every build mode,
+/// where Rust release builds wrap. Port intentional wrapping to `wrapping_add`.
+pub fn hash_step(h: u64, b: u64) -> u64 {
+    h.wrapping_mul(31).wrapping_add(b)
+}
+
+/// Rust `a.checked_add(b)` returns Option; Blood's fails `std.Overflow`.
+pub fn safe_add(a: u64, b: u64) -> Option<u64> {
+    let r = a.checked_add(b) catch { std.Overflow { .. } => return .None }
+    .Some(r)
+}
+
+/// Rust `(x as u8)` keeps the low bits; so does `to_u8()`. Clamp first when that is not wanted.
+pub fn to_byte(x: i64) -> u8 {
+    std.num.clamp(x, 0, 255).to_u8()
+}
+
+test "numbers" {
+    let xs: Vec<i64> = [2, 4, 9]
+    assert mean(xs) == 5
+    assert hash_step(std.u64.MAX, 1) == std.u64.MAX.wrapping_mul(31).wrapping_add(1)
+    assert safe_add(std.u64.MAX, 1) == .None
+    assert safe_add(1, 2) == .Some(3)
+    assert to_byte(300) == 255 && to_byte(-5) == 0
+    assert LIMITS[2] == 3
+}
+
+test "tuples, shadowing and loops" {
+    // A tuple literal needs a type: `let pair = (3, "c")` is refused as an open type.
+    let pair: (u64, str) = (3, "c")
+    let (n, c) = pair
+    assert n == 3 && c == "c"
+    let x: u64 = 1
+    let x = x + 1
+    assert x == 2
+    let total: u64 = 0
+    let i: u64 = 0
+    while i < 5 {
+        i += 1
+        total += i
+    }
+    assert total == 15
+    // Rust `loop { .. break value }` with state: a stateful loop.
+    let found = loop (k: u64 = 0) {
+        if k * k > 20 { break k }
+        continue(k + 1)
+    }
+    assert found == 5
+}

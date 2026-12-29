@@ -1,0 +1,132 @@
+/// Worked port: loglens.rs (a small log summarizer) moved to Blood one item at a time.
+/// The Rust original sits beside the skill in examples/rust/loglens.rs.
+namespace loglens
+
+/// Rust `#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)] enum Level`
+/// `Ord` on an enum compares variant positions, like Rust's derive.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum Level {
+    Debug
+    Info
+    Warn
+    Error
+}
+
+/// Rust `Level::parse(s: &str) -> Option<Level>`: `match` on `str` works directly.
+pub fn Level.parse(s: str) -> Option<Level> {
+    match s {
+        "DEBUG" => .Some(.Debug)
+        "INFO" => .Some(.Info)
+        "WARN" => .Some(.Warn)
+        "ERROR" => .Some(.Error)
+        _ => .None
+    }
+}
+
+/// Rust `struct Entry { line: usize, level: Level, message: String }`
+/// `usize` becomes `u64` (Blood has no `usize`), `String` becomes `str`.
+@derive(Eq, Show)
+pub struct Entry {
+    pub line: u64
+    pub level: Level
+    pub message: str
+}
+
+/// Rust `enum LogError` plus `impl fmt::Display`.
+@derive(Eq)
+pub enum LogError {
+    MissingLevel { line: u64 }
+    UnknownLevel { line: u64, text: str }
+}
+
+impl std.Show for LogError {
+    fn show(e: Self, mut s: str) {
+        match e {
+            .MissingLevel(line) => s.push("line $line: no level")
+            .UnknownLevel { line, text } => s.push("line $line: unknown level $text")
+        }
+    }
+}
+
+/// Rust `fn parse_line(line: usize, text: &str) -> Result<Entry, LogError>`
+pub fn parse_line(line: u64, text: str) -> Entry fails { LogError } {
+    let t = text.trim()
+    if t.is_empty() { fail .MissingLevel(line) }
+    // Rust `text.split_once(' ')` returning Option -> Blood `split_once` failing NotFound.
+    let parts = try std.text.split_once(t, " ")
+    let head = if parts is .Ok(p) { p.before.clone() } else { t.clone() }
+    let rest = if parts is .Ok(p) { p.after.trim() } else { "" }
+    // Rust `.ok_or_else(|| LogError::UnknownLevel { .. })?`
+    let .Some(level) = Level.parse(head) else {
+        fail .UnknownLevel { line, text: head }
+    }
+    Entry { line, level, message: rest }
+}
+
+/// Rust `input.lines().enumerate().filter(..).map(..).collect::<Result<Vec<_>, _>>()`
+pub fn parse_all(input: str) -> Vec<Entry> fails { LogError } {
+    let out: Vec<Entry> = []
+    let lines = input.lines()
+    for i in 0..lines.len() {
+        if lines[i].trim().is_empty() { continue }
+        out.push(parse_line(i + 1, lines[i])?)
+    }
+    out
+}
+
+pub struct Summary {
+    pub counts: Map<Level, u64>
+    pub top: Vec<(str, u64)>
+}
+
+/// Rust `*map.entry(k).or_insert(0) += 1`
+priv fn bump<K: Eq + Hash + Clone>(mut m: Map<K, u64>, k: K) {
+    let n = m.lookup(k) ?? 0
+    m.insert(k.clone(), n + 1)
+}
+
+/// Rust `fn summarize(entries: &[Entry], top_n: usize) -> Summary`
+pub fn summarize(entries: Vec<Entry>, top_n: u64) -> Summary {
+    let counts: Map<Level, u64> = Map.new()
+    let by_msg: Map<str, u64> = Map.new()
+    for e in entries {
+        bump(mut counts, e.level)
+        if e.level >= Level.Warn { bump(mut by_msg, e.message) }
+    }
+    // Rust `by_msg.into_iter().collect::<Vec<_>>()` then `sort_by(.. .then(..))`
+    let top = Map.into_entries(move by_msg)
+    top.sort_by { a, b => b.1.cmp(a.1).then(a.0.cmp(b.0)) }
+    top.truncate(top_n)
+    Summary { counts, top }
+}
+
+const LOG: str = "INFO started\nWARN disk slow\n\nERROR db down\nWARN disk slow\nDEBUG tick\n"
+
+test "parses and counts" {
+    let entries = parse_all(LOG)?
+    assert entries.len() == 5
+    assert entries[1].line == 2
+    let s = summarize(entries, 1)
+    assert s.counts.get(Level.Warn)? == 2
+    assert s.top.len() == 1
+    assert s.top[0].0 == "disk slow" && s.top[0].1 == 2
+}
+
+test "reports bad levels" {
+    let err = try parse_all("INFO ok\nLOUD hi\n")
+    assert err == .Err(.UnknownLevel { line: 2, text: "LOUD" })
+    // Rust `err.to_string()` -> interpolate with the `std.Show` impl.
+    let msg = try {
+        let _ = parse_all("INFO ok\nLOUD hi\n")?
+        ""
+    } catch {
+        e => "$e"
+    }
+    assert msg == "line 2: unknown level LOUD"
+}
+
+test "levels order" {
+    assert Level.Error > Level.Warn
+    assert Level.parse("INFO") == .Some(.Info)
+    assert Level.parse("info") == .None
+}

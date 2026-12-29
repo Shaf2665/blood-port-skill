@@ -1,0 +1,63 @@
+/// Rust: enums with data, match, Option, if let, let-else, matches!.
+namespace rtb.enums
+
+@derive(Copy, Eq, Show)
+pub enum Shape {
+    Circle { r: u64 }
+    Rect { w: u64, h: u64 }
+    Empty
+}
+
+/// Rust `match shape { Shape::Circle { r } => 3 * r * r, ... }`
+pub fn area(s: Shape) -> u64 {
+    match s {
+        .Circle(r) => 3 * r * r
+        .Rect { w, h } => w * h
+        .Empty => 0
+    }
+}
+
+/// Rust `fn first_even(xs: &[u64]) -> Option<u64>`
+pub fn first_even(xs: [u64]) -> Option<u64> {
+    for x in xs {
+        if x % 2 == 0 { return .Some(x) }
+    }
+    .None
+}
+
+/// Rust `if let Some(v) = opt { v * 2 } else { 0 }`
+pub fn double_or_zero(o: Option<u64>) -> u64 {
+    if o is .Some(v) { v * 2 } else { 0 }
+}
+
+/// Rust `let Some(v) = opt else { return 0 };`
+pub fn plus_one(o: Option<u64>) -> u64 {
+    let .Some(v) = o else { return 0 }
+    v + 1
+}
+
+/// Rust `matches!(s, Shape::Rect { .. } | Shape::Empty)`
+pub fn is_boxy(s: Shape) -> bool {
+    s is .Rect { .. } | .Empty
+}
+
+test "enum match ports" {
+    assert area(.Circle { r: 2 }) == 12
+    assert area(Shape.Rect { w: 2, h: 3 }) == 6
+    assert area(.Empty) == 0
+    let xs: Vec<u64> = [3, 5, 8, 10]
+    assert first_even(xs) == .Some(8)
+    assert double_or_zero(.Some(4)) == 8
+    assert double_or_zero(.None) == 0
+    assert plus_one(.Some(1)) == 2 && plus_one(.None) == 0
+    assert is_boxy(.Empty) && !is_boxy(.Circle { r: 1 })
+}
+
+test "option combinators" {
+    let o: Option<u64> = .Some(3)
+    assert o.map { move x => x * 10 } == .Some(30)
+    assert (o ?? 0) == 3
+    let n: Option<u64> = .None
+    assert n.unwrap_or(7) == 7
+    assert n.is_none()
+}

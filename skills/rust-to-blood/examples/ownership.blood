@@ -1,0 +1,75 @@
+/// Rust: &T / &mut T / T by value, clone, Box<T> recursive types, mem::take, lifetimes.
+namespace rtb.ownership
+
+/// Rust `fn longest<'a>(a: &'a str, b: &'a str) -> &'a str`
+/// No lifetime syntax: return `view str`, and `from { a, b }` states where the view comes from.
+pub fn longest(a: str, b: str) -> view str from { a, b } {
+    if a.len() >= b.len() { a } else { b }
+}
+
+/// Rust `fn add_all(dst: &mut Vec<u64>, src: &[u64])`
+pub fn add_all(mut dst: Vec<u64>, src: [u64]) {
+    for x in src { dst.push(x) }
+}
+
+/// Rust `fn consume(v: Vec<u64>) -> usize` (takes ownership)
+pub fn consume(move v: Vec<u64>) -> u64 {
+    v.len()
+}
+
+/// Rust `enum Tree { Leaf(i64), Node(Box<Tree>, Box<Tree>) }`
+/// Blood enums may recurse directly; no Box needed for enum payloads.
+pub enum Expr {
+    Num(i64)
+    Add { l: Expr, r: Expr }
+    Mul { l: Expr, r: Expr }
+}
+
+pub fn eval(e: Expr) -> i64 {
+    match e {
+        .Num(n) => n
+        .Add { l, r } => eval(l) + eval(r)
+        .Mul { l, r } => eval(l) * eval(r)
+    }
+}
+
+/// Rust `struct Node { val: u64, next: Option<Box<Node>> }`
+/// Keep the `Box`: the official docs say a struct needs `Box` or `Vec` to hold itself.
+pub struct Node {
+    val: u64
+    next: Option<Box<Node>>
+}
+
+pub fn list_sum(n: Node) -> u64 {
+    let rest = if n.next is .Some(b) { list_sum(b.view()) } else { 0 }
+    n.val + rest
+}
+
+/// Rust `std::mem::take(&mut self.buf)`
+pub fn drain(mut buf: Vec<u64>) -> Vec<u64> {
+    std.mem.take(mut buf)
+}
+
+test "borrows, moves and clones" {
+    assert longest("abc", "de") == "abc"
+    let v: Vec<u64> = [1]
+    let extra: Vec<u64> = [2, 3]
+    add_all(mut v, extra)
+    assert v == [1, 2, 3]
+    let copy = v.clone()
+    assert consume(move v) == 3
+    assert copy.len() == 3
+}
+
+test "recursive enums and boxed lists" {
+    let e: Expr = .Add { l: .Num(2), r: .Mul { l: .Num(3), r: .Num(4) } }
+    assert eval(e) == 14
+    let list = Node { val: 1, next: .Some(Box.new(Node { val: 2, next: .None })) }
+    assert list_sum(list) == 3
+}
+
+test "mem take leaves an empty value" {
+    let buf: Vec<u64> = [7, 8]
+    let got = drain(mut buf)
+    assert got.len() == 2 && buf.is_empty()
+}

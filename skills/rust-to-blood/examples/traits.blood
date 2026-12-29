@@ -1,0 +1,94 @@
+/// Rust: traits, impl Trait for Type, generic bounds, default methods, dyn Trait.
+namespace rtb.traits
+
+/// Rust `trait Area { fn area(&self) -> u64; }`
+pub trait Area {
+    fn area(s: Self) -> u64;
+}
+
+@derive(Copy, Eq, Show)
+pub struct Square { side: u64 }
+
+@derive(Copy, Eq, Show)
+pub struct Rect { w: u64, h: u64 }
+
+impl Area for Square {
+    fn area(s: Self) -> u64 { s.side * s.side }
+}
+
+impl Area for Rect {
+    fn area(s: Self) -> u64 { s.w * s.h }
+}
+
+/// Rust `fn total<T: Area>(items: &[T]) -> u64`
+pub fn total<T: Area>(items: [T]) -> u64 {
+    let sum: u64 = 0
+    for it in items { sum += it.area() }
+    sum
+}
+
+/// Rust `fn bigger<T: PartialOrd + Copy>(a: T, b: T) -> T`
+pub fn bigger<T: Ord + Copy>(a: T, b: T) -> T {
+    if a > b { a } else { b }
+}
+
+/// Rust `Vec<Box<dyn Area>>` has no direct port (no `dyn` yet).
+/// Port the closed set of implementors to an enum and dispatch with `match`.
+@derive(Copy, Eq, Show)
+pub enum AnyShape {
+    Sq(Square)
+    Re(Rect)
+}
+
+impl Area for AnyShape {
+    fn area(s: Self) -> u64 {
+        match s {
+            .Sq(q) => q.area()
+            .Re(r) => r.area()
+        }
+    }
+}
+
+/// Rust `impl fmt::Display for Rect` -> implement `std.Show` (used by "$x" interpolation).
+@derive(Copy)
+pub struct Money { cents: u64 }
+
+impl std.Show for Money {
+    fn show(m: Self, mut s: str) {
+        s.push("$$")
+        std.text.push_u64(mut s, m.cents / 100)
+        s.push(".")
+        if m.cents % 100 < 10 { s.push("0") }
+        std.text.push_u64(mut s, m.cents % 100)
+    }
+}
+
+test "traits and generic bounds" {
+    let sq: Vec<Square> = [Square { side: 2 }, Square { side: 3 }]
+    assert total(sq) == 13
+    assert bigger<u64>(3, 9) == 9
+    let mixed: Vec<AnyShape> = [.Sq(Square { side: 2 }), .Re(Rect { w: 2, h: 5 })]
+    assert total(mixed) == 14
+}
+
+test "Display becomes Show" {
+    let m = Money { cents: 1205 }
+    assert "$m" == "$$12.05"
+}
+
+/// Rust trait with a default method body ports as is.
+pub trait Named {
+    fn name(s: Self) -> str;
+    fn greeting(s: Self) -> str { "hello ${s.name()}" }
+}
+
+pub struct User { login: str }
+
+impl Named for User {
+    fn name(s: Self) -> str { s.login.clone() }
+}
+
+test "default trait methods" {
+    let u = User { login: "ada" }
+    assert u.greeting() == "hello ada"
+}

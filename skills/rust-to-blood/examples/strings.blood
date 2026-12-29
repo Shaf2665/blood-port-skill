@@ -1,0 +1,60 @@
+/// Rust: String / &str, format!, push_str, split, trim, parse, chars, to_uppercase.
+namespace rtb.strings
+
+/// Rust `format!("{name} is {age} years old")`
+pub fn intro(name: str, age: u64) -> str {
+    "$name is $age years old"
+}
+
+/// Rust `let mut s = String::new(); s.push_str(a); s.push(','); s += b;`
+pub fn joined(a: str, b: str) -> str {
+    let s = ""
+    s.push(a)
+    s.push(",")
+    s.push(b)
+    s
+}
+
+/// Rust `parts.join("-")`
+pub fn dash(parts: Vec<str>) -> str {
+    std.text.join(parts, "-")
+}
+
+/// Rust `line.split('=').map(str::trim)` into a key/value pair
+pub fn kv(line: str) -> Option<(str, str)> {
+    let at = line.find("=") catch { NotFound => return .None }
+    .Some((line[..at].trim(), line[at + 1..].trim()))
+}
+
+/// Rust `s.chars().filter(|c| c.is_ascii_digit()).count()`
+pub fn digit_count(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b >= '0' && b <= '9' { n += 1 }
+    }
+    n
+}
+
+/// Rust `s.to_lowercase()` for ASCII text
+pub fn lower(s: str) -> str {
+    std.text.ascii_lower_str(s)
+}
+
+/// Rust `&s[..n]` on byte offsets; Blood traps `utf8_boundary` mid-character the way Rust panics.
+pub fn prefix(s: str, n: u64) -> str {
+    if n >= s.len() { s.clone() } else { s[..s.floor_char_boundary(n)].clone() }
+}
+
+test "string ports" {
+    assert intro("Ada", 36) == "Ada is 36 years old"
+    assert joined("a", "b") == "a,b"
+    let parts: Vec<str> = ["x", "y", "z"]
+    assert dash(parts) == "x-y-z"
+    assert kv(" port = 80 ") == .Some(("port", "80"))
+    assert kv("nothing") == .None
+    assert digit_count("a1b22") == 3
+    assert lower("HeLLo") == "hello"
+    assert prefix("héllo", 2) == "h"
+    assert "{}".contains("{")
+}

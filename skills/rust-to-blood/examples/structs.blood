@@ -1,0 +1,77 @@
+/// Rust: struct + impl block + &self / &mut self methods + #[derive].
+namespace rtb.structs
+
+@derive(Eq, Show, Default)
+pub struct Account {
+    pub owner: str
+    pub balance: u64
+}
+
+/// Rust `Account::new(owner: &str) -> Self`
+pub fn Account.new(owner: str) -> Account {
+    Account { owner: owner.clone(), balance: 0 }
+}
+
+/// Rust `fn deposit(&mut self, amount: u64)`
+pub fn Account.deposit(mut a: Account, amount: u64) {
+    a.balance += amount
+}
+
+/// Rust `fn is_empty(&self) -> bool`
+pub fn Account.is_empty(a: Account) -> bool {
+    a.balance == 0
+}
+
+/// Rust `fn into_owner(self) -> String` (consumes self)
+pub fn Account.into_owner(move a: Account) -> str {
+    a.owner
+}
+
+test "methods port from impl blocks" {
+    let acct = Account.new("ada")
+    acct.deposit(50)
+    acct.deposit(25)
+    assert acct.balance == 75
+    assert !acct.is_empty()
+    let d: Account = std.Default.default()
+    assert d.is_empty() && d.owner == ""
+    assert acct.into_owner() == "ada"
+}
+
+test "struct update syntax" {
+    let a = Account { owner: "bo", balance: 10 }
+    let b = Account { balance: 99, ..a.clone() }
+    assert b.owner == "bo" && b.balance == 99
+    assert a != b
+}
+
+/// Rust `struct Stack<T> { items: Vec<T> }` + `impl<T> Stack<T> { .. }`
+pub struct Stack<T> {
+    items: Vec<T>
+}
+
+pub fn Stack.new<T>() -> Stack<T> {
+    Stack<T> { items: [] }
+}
+
+pub fn Stack.push<T>(mut s: Stack<T>, move x: T) {
+    s.items.push(move x)
+}
+
+/// Rust `fn pop(&mut self) -> Option<T>`
+pub fn Stack.pop<T>(mut s: Stack<T>) -> Option<T> {
+    s.items.try_pop()
+}
+
+pub fn Stack.len<T>(s: Stack<T>) -> u64 {
+    s.items.len()
+}
+
+test "generic struct with methods" {
+    let s: Stack<str> = Stack.new()
+    s.push("a")
+    s.push("b")
+    assert s.len() == 2
+    assert s.pop() == .Some("b")
+    assert s.len() == 1
+}

@@ -1,0 +1,15 @@
+---
+description: Porting Rust code to the Blood language. Use when translating .rs files or Cargo crates to .blood, or fixing a Blood port that fails to check.
+globs: ["**/*.blood", "**/package.blood"]
+alwaysApply: false
+---
+
+Read `.agents/skills/rust-to-blood/SKILL.md` (or `.cursor/skills/rust-to-blood/SKILL.md`) and
+follow its workflow before writing Blood code ported from Rust. Use `references/mapping.md` for
+the Rust -> Blood tables, `references/gaps.md` for Rust features with no Blood equivalent and
+`references/traps.md` for compiler errors caused by Rust habits.
+
+Key rules: no `use` imports (full dotted paths); methods are `pub fn Type.name(mut t: Type, ..)`;
+`Result<T, E>` returns become `T fails { E }`; `.Some(x)`/`.None` with a leading dot; no `usize`
+(use `u64`) and no `as` (use `.to_u64()`); `let` is already mutable; pass `mut x` / `move x` at
+call sites. Run `blood test` after each file, then `blood check` and `blood lint`.
