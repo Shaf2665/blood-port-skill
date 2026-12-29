@@ -1,4 +1,12 @@
-# rust-to-blood
+<h1 align="center">
+  <img src="assets/logo.png" alt="rust-to-blood" width="720">
+</h1>
+
+<p align="center">
+  <a href="https://github.com/Shaf2665/blood-port-skill/actions/workflows/verify.yml"><img src="https://github.com/Shaf2665/blood-port-skill/actions/workflows/verify.yml/badge.svg" alt="verify"></a>
+  <img src="https://img.shields.io/badge/Blood-0.0.26-b3122e" alt="tested on Blood 0.0.26">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
+</p>
 
 An agent skill that teaches coding agents (Claude Code, Codex, Cursor, GitHub Copilot, OpenCode,
 Gemini CLI, Windsurf and anything else that reads files) to **port Rust code to [Blood](https://github.com/anomalyco/blood)**,
@@ -17,6 +25,7 @@ mapping, the gaps and the traps, plus a test-backed workflow.
 ## What's inside
 
 ```
+assets/logo.svg, logo.png    the repo logo
 install.sh                   installs the skill for every agent you use (user-wide or per project)
 adapters/                    AGENTS.md block, Cursor rule and Copilot instructions file
 scripts/verify.sh            checks, lints and tests every example
