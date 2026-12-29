@@ -10,7 +10,7 @@ jobs:
     env:
       BLOOD_VERSION: "0.0.26"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Blood (checksum verified)
         run: |
@@ -26,4 +26,4 @@ jobs:
           echo "$HOME/.local/blood" >> "$GITHUB_PATH"
 
       - name: Check, lint and test the examples
-        run: scripts/verify.sh
+        run: sh scripts/verify.sh
